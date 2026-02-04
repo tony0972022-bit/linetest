@@ -88,9 +88,42 @@
             -ms-overflow-style: none;
             scrollbar-width: none;
         }
+
+        /* Toast Notification */
+        #toast-container {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 100;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .toast {
+            background: white;
+            padding: 12px 20px;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 14px;
+            font-weight: bold;
+            transform: translateX(100%);
+            transition: transform 0.3s ease-out;
+            border-left: 4px solid;
+        }
+        .toast.show {
+            transform: translateX(0);
+        }
+        .toast.success { border-color: #10b981; color: #065f46; }
+        .toast.error { border-color: #ef4444; color: #991b1b; }
     </style>
 </head>
 <body class="text-stone-800 min-h-screen selection:bg-amber-200 flex flex-col items-center relative">
+
+    <!-- Toast Container -->
+    <div id="toast-container"></div>
 
     <div class="max-w-2xl w-full px-6 py-8 flex-grow flex flex-col">
         
@@ -105,8 +138,10 @@
                         易
                     </div>
                 </div>
-                <h1 class="text-3xl font-bold tracking-[0.3em] text-center border-t border-b border-amber-500/20 py-4 w-4/5">易經解惑</h1>
-                <p class="mt-6 text-xs text-stone-400 tracking-widest uppercase">The Book of Changes</p>
+                <!-- 標題調整：單行直排，無高度限制 -->
+                <h1 class="text-3xl font-bold tracking-[0.3em] vertical-text border-l-2 border-r-2 border-amber-500/20 px-4 py-2">易經解惑</h1>
+                <!-- 上移一點點 (mt-6 -> mt-3) -->
+                <p class="mt-3 text-xs text-stone-400 tracking-widest uppercase">The Book of Changes</p>
             </div>
             
             <div class="flex gap-4">
@@ -460,7 +495,25 @@
         const HEXAGRAM_DATA_FALLBACK = {
             "1-1": { name: "乾為天", sentiment: "大吉", desc: "雙龍出海，剛健中正。目前運勢極強，但也需注意剛過易折，宜正道而行。" },
             "8-8": { name: "坤為地", sentiment: "吉", desc: "厚德載物，包容萬象。運勢平穩，宜守不宜攻，順勢而為可獲益。" },
-            // Keeping it short
+            "6-3": { name: "水火既濟", sentiment: "中吉", desc: "陰陽調和，大功告成。事情已達頂峰，需防盛極而衰，守成為上。" },
+            "3-6": { name: "火水未濟", sentiment: "平", desc: "陰陽失位，事情未成。目前尚未看見成果，但充滿未來的可能性，需重新調整方向。" },
+            "1-2": { name: "天澤履", sentiment: "小凶", desc: "如履薄冰，伴君如伴虎。需小心謹慎，步步為營，禮儀周全可保平安。" },
+            "2-1": { name: "澤天夬", sentiment: "凶", desc: "決斷之象，小人當道。需要果斷清除障礙，公開公正地處理問題。" },
+            "1-3": { name: "天火同人", sentiment: "吉", desc: "上下和同，利於合作。尋求志同道合的夥伴，人際關係是成功的關鍵。" },
+            "3-1": { name: "火天大有", sentiment: "大吉", desc: "如日中天，收穫豐富。運勢極佳，光明磊落，能得眾人擁戴。" },
+            "8-1": { name: "地天泰", sentiment: "上吉", desc: "三陽開泰，天地交融。小往大來，吉亨，是極佳的開展時機。" },
+            "1-8": { name: "天地否", sentiment: "凶", desc: "天地不交，閉塞不通。大往小來，目前環境不利，宜退守修德。" },
+            "4-4": { name: "震為雷", sentiment: "中", desc: "震驚百里，驚恐之後有福。事情來得突然，保持鎮定可化險為夷。" },
+            "5-5": { name: "巽為風", sentiment: "平", desc: "謙遜順從，無孔不入。像風一樣適應環境，柔順可成事。" },
+            "6-6": { name: "坎為水", sentiment: "凶", desc: "重重險阻，進退維谷。目前處於低潮期，宜守分待時，不可輕舉妄動。" },
+            "3-3": { name: "離為火", sentiment: "吉", desc: "附麗光明，熱情向上。需要依附正道，保持內心清晰，但防虛火過旺。" },
+            "7-7": { name: "艮為山", sentiment: "平", desc: "動靜適時，適可而止。目前宜靜不宜動，暫停腳步審視現狀。" },
+            "2-2": { name: "兌為澤", sentiment: "吉", desc: "朋友講習，喜悅溝通。利於社交與口舌相關之事，保持心情愉快。" },
+            "6-4": { name: "水雷屯", sentiment: "平", desc: "萬物始生，艱難起始。創業之初的困難，需耐心積累，不可急進。" },
+            "7-6": { name: "山水蒙", sentiment: "平", desc: "啟蒙之象，迷霧籠罩。目前看不清方向，需要導師指點或自我學習。" },
+            "6-1": { name: "水天需", sentiment: "吉", desc: "雲在天上，需待時機。飲食宴樂，耐心等待最佳時機的到來。" },
+            "1-6": { name: "天水訟", sentiment: "凶", desc: "因觀點不同而爭執。易有口舌官非，宜退一步海闊天空，不宜爭勝。" },
+            "2-8": { name: "澤地萃", sentiment: "吉", desc: "鯉登龍門，菁英薈萃。聚集人氣與資源，利於團隊合作與祭祀。" }
         };
 
         const generateGenericInterpretation = (upper, lower) => {
@@ -537,6 +590,25 @@
 
         lucide.createIcons();
 
+        function showToast(msg, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = `toast ${type}`;
+            toast.innerHTML = type === 'success' 
+                ? `<i data-lucide="check-circle" class="w-5 h-5"></i> <span>${msg}</span>` 
+                : `<i data-lucide="alert-circle" class="w-5 h-5"></i> <span>${msg}</span>`;
+            
+            container.appendChild(toast);
+            lucide.createIcons();
+
+            requestAnimationFrame(() => toast.classList.add('show'));
+
+            setTimeout(() => {
+                toast.classList.remove('show');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
         function switchView(viewId) {
             ['view-cover', 'view-input', 'view-meditating', 'view-result', 'view-admin', 'view-history'].forEach(id => {
                 const el = document.getElementById(id);
@@ -563,7 +635,6 @@
             const genderVal = document.getElementById('user-gender').value;
             const ageVal = document.getElementById('user-age').value;
 
-            // Name is now required for history tracking
             if (!nameVal) {
                 alert("請輸入您的姓名或暱稱，以便日後查詢紀錄");
                 document.getElementById('user-name').focus();
@@ -789,6 +860,7 @@
             } catch (error) {
                 console.error("AI Error:", error);
                 aiLoading.innerHTML = `<p class="text-stone-400 text-center">雲端天機暫時無法連線，請參考上方卦象數理。</p>`;
+                showToast("AI 連線異常", "error");
             }
         }
 
@@ -805,18 +877,21 @@
                     },
                     question: state.question,
                     numbers: state.numbers,
-                    password: state.password, // Save Password
+                    password: state.password,
                     hexagram: hexName,
                     aiAnalysis: aiResult, 
                     rating: null,
                     feedback: null,
-                    timestamp: firebase.firestore.FieldValue.serverTimestamp()
+                    timestamp: firebase.firestore.FieldValue.serverTimestamp(),
+                    clientTimestamp: new Date() // Fallback timestamp
                 });
                 
                 state.currentDocId = docRef.id;
+                showToast("資料已安全存入雲端");
 
             } catch (e) {
                 console.error("Save Error:", e);
+                showToast("儲存失敗，請檢查網路", "error");
             }
         }
 
@@ -841,6 +916,7 @@
                 try {
                     const docRef = db.collection('artifacts').doc(appId).collection('public').doc('data').collection('readings').doc(state.currentDocId);
                     await docRef.update({ rating: currentRating });
+                    showToast("評分已送出");
                 } catch(e) { console.error(e); }
             }
         }
@@ -853,6 +929,7 @@
                 await docRef.update({ feedback: text });
                 document.getElementById('feedback-form').classList.add('hidden');
                 document.getElementById('feedback-thanks').classList.remove('hidden');
+                showToast("回饋已送出，感謝您");
             } catch(e) { console.error(e); }
         }
 
@@ -867,7 +944,7 @@
                 link.href = canvas.toDataURL();
                 link.click();
             }).catch(err => {
-                alert("圖片生成失敗，請稍後再試");
+                showToast("圖片生成失敗", "error");
             });
         }
 
@@ -885,43 +962,50 @@
 
             listContainer.innerHTML = '';
             loading.classList.remove('hidden');
-            loadedDataCache = {}; // Reset cache
+            loadedDataCache = {}; 
 
             try {
                 const collectionRef = db.collection('artifacts').doc(appId).collection('public').doc('data').collection('readings');
-                // Use Name filter + Order by time
                 const snapshot = await collectionRef.where('userInfo.name', '==', name).orderBy('timestamp', 'desc').get();
                 
                 loading.classList.add('hidden');
                 
-                // Client-side Password Filtering
                 const masterKey = 'kaiyu';
                 const validDocs = [];
 
                 snapshot.forEach(doc => {
                     const data = doc.data();
-                    // If stored pwd exists, require matching input OR master key
-                    // If no stored pwd (old records), allow access
                     if (!data.password || data.password === pwd || pwd === masterKey) {
                         validDocs.push({ id: doc.id, data: data });
                     }
                 });
 
                 if (validDocs.length === 0) {
-                    listContainer.innerHTML = `<div class="text-center py-8 text-stone-400">找不到「${name}」的紀錄，或是密碼錯誤。</div>`;
+                    listContainer.innerHTML = `
+                        <div class="text-center py-8 text-stone-400 flex flex-col gap-2">
+                            <p>找不到「${name}」的紀錄，或是密碼錯誤。</p>
+                            <p class="text-xs text-red-400 font-bold">請聯繫管理員(測試版所以沒有用，請重新問卦)</p>
+                        </div>`;
                     return;
                 }
 
                 validDocs.forEach(item => {
                     const docId = item.id;
                     const data = item.data;
-                    loadedDataCache[docId] = data; // Cache for modal
+                    loadedDataCache[docId] = data;
 
-                    // Robust Date Formatting
                     let dateStr = "剛剛";
                     if (data.timestamp) {
                         try {
                             const dateObj = data.timestamp.toDate ? data.timestamp.toDate() : new Date(data.timestamp);
+                            if (!isNaN(dateObj.getTime())) {
+                                dateStr = dateObj.toLocaleDateString() + ' ' + dateObj.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+                            }
+                        } catch(e) {}
+                    } else if (data.clientTimestamp) {
+                        // Fallback
+                        try {
+                            const dateObj = data.clientTimestamp.toDate ? data.clientTimestamp.toDate() : new Date(data.clientTimestamp);
                             if (!isNaN(dateObj.getTime())) {
                                 dateStr = dateObj.toLocaleDateString() + ' ' + dateObj.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
                             }
@@ -954,8 +1038,8 @@
                 console.error("History Error:", err);
                 loading.classList.add('hidden');
                 
+                // Index Fallback Logic
                 if (err.message && err.message.includes("requires an index")) {
-                     // Fallback for missing index
                      try {
                         const allSnap = await db.collection('artifacts').doc(appId).collection('public').doc('data').collection('readings').orderBy('timestamp', 'desc').limit(100).get();
                         const validDocs = [];
@@ -971,17 +1055,22 @@
                         });
                         
                         if (validDocs.length === 0) {
-                            listContainer.innerHTML = `<div class="text-center py-8 text-stone-400">找不到紀錄或密碼錯誤</div>`;
+                            listContainer.innerHTML = `
+                                <div class="text-center py-8 text-stone-400 flex flex-col gap-2">
+                                    <p>找不到紀錄或密碼錯誤</p>
+                                    <p class="text-xs text-red-400 font-bold">請聯繫管理員(測試版所以沒有用，請重新問卦)</p>
+                                </div>`;
                             return;
                         }
                         
                         validDocs.forEach(item => {
-                            // Same render logic...
                             const docId = item.id;
                             const data = item.data;
                             loadedDataCache[docId] = data;
                             let dateStr = "未知日期";
+                            // Time logic reused
                             if (data.timestamp) { try { dateStr = (data.timestamp.toDate ? data.timestamp.toDate() : new Date(data.timestamp)).toLocaleDateString(); } catch(e){} }
+                            else if (data.clientTimestamp) { try { dateStr = (data.clientTimestamp.toDate ? data.clientTimestamp.toDate() : new Date(data.clientTimestamp)).toLocaleDateString(); } catch(e){} }
                             
                             const card = document.createElement('div');
                             card.className = "bg-stone-50 p-4 rounded-lg border border-stone-200 hover:shadow-md transition cursor-pointer";
@@ -1052,11 +1141,15 @@
                     const data = doc.data();
                     loadedDataCache[doc.id] = data;
 
-                    // Robust Date
-                    let dateStr = 'N/A';
+                    let dateStr = '剛剛';
                     if (data.timestamp) {
                         try {
                             const d = data.timestamp.toDate ? data.timestamp.toDate() : new Date(data.timestamp);
+                            if(!isNaN(d.getTime())) dateStr = d.toLocaleString('zh-TW');
+                        } catch(e) {}
+                    } else if (data.clientTimestamp) {
+                        try {
+                            const d = data.clientTimestamp.toDate ? data.clientTimestamp.toDate() : new Date(data.clientTimestamp);
                             if(!isNaN(d.getTime())) dateStr = d.toLocaleString('zh-TW');
                         } catch(e) {}
                     }
@@ -1093,11 +1186,15 @@
             const data = loadedDataCache[docId];
             if (!data) return;
 
-            // Date
-            let dateStr = '時間未記錄';
+            let dateStr = '剛剛';
             if (data.timestamp) {
                 try {
                     const d = data.timestamp.toDate ? data.timestamp.toDate() : new Date(data.timestamp);
+                    if(!isNaN(d.getTime())) dateStr = d.toLocaleString('zh-TW');
+                } catch(e){}
+            } else if (data.clientTimestamp) {
+                try {
+                    const d = data.clientTimestamp.toDate ? data.clientTimestamp.toDate() : new Date(data.clientTimestamp);
                     if(!isNaN(d.getTime())) dateStr = d.toLocaleString('zh-TW');
                 } catch(e){}
             }
@@ -1137,7 +1234,7 @@
             
             document.getElementById('question-input').value = '';
             document.getElementById('user-name').value = '';
-            document.getElementById('user-password').value = ''; // Reset pwd field
+            document.getElementById('user-password').value = '';
             document.getElementById('user-age').value = '';
             document.getElementById('user-gender').value = '男';
             document.getElementById('feedback-text').value = '';
