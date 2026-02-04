@@ -170,15 +170,6 @@
                         placeholder="在此寫下您的疑惑...&#10;例如：最近的工作運勢如何？這段感情會有結果嗎？"
                         class="w-full h-32 p-4 bg-stone-50 rounded-lg border border-stone-200 focus:ring-2 focus:ring-amber-500/50 focus:border-amber-500 outline-none transition resize-none text-lg leading-relaxed"></textarea>
                 </div>
-
-                <!-- 付費機制 -->
-                <div class="pt-2 border-t border-stone-100">
-                    <label class="block text-sm font-bold text-amber-800 mb-2 flex items-center gap-1">
-                        <i data-lucide="credit-card" class="w-4 h-4"></i> 點數卡序號 (必填)
-                    </label>
-                    <input type="text" id="serial-number" placeholder="請輸入 4 位數序號" 
-                        class="w-full p-3 bg-amber-50 border border-amber-200 rounded-lg focus:border-amber-500 focus:ring-2 focus:ring-amber-500/50 outline-none transition text-center tracking-widest font-mono text-lg text-amber-900 placeholder-amber-900/30">
-                </div>
             </div>
             
             <div class="flex gap-3">
@@ -188,7 +179,7 @@
                 <button onclick="startDivination()" id="start-btn"
                     class="flex-1 py-4 rounded-lg text-lg font-bold tracking-widest transition-all transform flex items-center justify-center gap-2 bg-stone-800 text-white shadow-lg hover:bg-stone-700 active:scale-[0.98] cursor-pointer">
                     <i data-lucide="sparkles"></i>
-                    驗證序號並開始
+                    開始冥想求卦
                 </button>
             </div>
         </div>
@@ -275,7 +266,24 @@
                         <p class="text-stone-500 animate-pulse tracking-widest text-sm">Google AI 正在解析天機...</p>
                     </div>
                     
-                    <div id="ai-content" class="hidden space-y-5 text-stone-700 leading-loose text-justify"></div>
+                    <div class="relative min-h-[300px]">
+                        <div id="ai-content" class="hidden space-y-5 text-stone-700 leading-loose text-justify transition-all duration-700"></div>
+                        
+                        <!-- Lock Overlay -->
+                        <div id="lock-overlay" class="hidden absolute inset-0 z-20 flex flex-col items-center justify-center bg-white/40 backdrop-blur-md rounded-lg border border-stone-100/50">
+                            <div class="bg-white p-6 rounded-xl shadow-2xl border border-stone-200 text-center max-w-sm mx-4 transform scale-100 transition-all">
+                                <div class="w-12 h-12 bg-stone-900 rounded-full flex items-center justify-center text-amber-500 mx-auto mb-4 shadow-lg">
+                                    <i data-lucide="lock" class="w-6 h-6"></i>
+                                </div>
+                                <h3 class="font-bold text-stone-800 text-xl mb-2 tracking-wider">天機不可洩露</h3>
+                                <p class="text-stone-500 text-sm mb-6">輸入點數卡序號以解鎖完整運勢分析</p>
+                                <input type="text" id="unlock-serial" placeholder="請輸入序號" class="w-full p-3 bg-stone-50 border border-stone-300 rounded-lg mb-4 text-center tracking-widest outline-none focus:ring-2 focus:ring-amber-500 text-lg">
+                                <button onclick="unlockResult()" class="w-full py-3 bg-stone-900 text-white rounded-lg font-bold hover:bg-stone-800 transition shadow-md flex items-center justify-center gap-2">
+                                    <i data-lucide="key" class="w-4 h-4"></i> 解鎖內容
+                                </button>
+                            </div>
+                        </div>
+                    </div>
                 </div>
                 
                 <div class="bg-stone-900 text-stone-400 text-[10px] p-2 text-center relative z-10">
@@ -403,7 +411,6 @@
         function startDivination() {
             const questionVal = document.getElementById('question-input').value.trim();
             const nameVal = document.getElementById('user-name').value.trim();
-            const serialVal = document.getElementById('serial-number').value.trim();
             const genderVal = document.getElementById('user-gender').value;
             const ageVal = document.getElementById('user-age').value;
 
@@ -422,21 +429,6 @@
                 return;
             }
 
-            // 付費驗證邏輯
-            if (serialVal !== '1688') {
-                const input = document.getElementById('serial-number');
-                input.classList.add('animate-shake', 'ring-2', 'ring-red-400');
-                input.focus();
-                showToast("點數卡序號錯誤，請檢查", "error");
-                setTimeout(() => {
-                    input.classList.remove('animate-shake', 'ring-2', 'ring-red-400');
-                }, 500);
-                return;
-            }
-
-            // 驗證成功
-            showToast("凱宇感謝您", "success");
-
             state.question = questionVal;
             state.name = nameVal || '求卜者'; 
             state.gender = genderVal;
@@ -446,13 +438,10 @@
             state.numbers = [null, null, null];
             state.flipIndex = 0;
 
-            // 延遲一下讓使用者看到感謝訊息
-            setTimeout(() => {
-                switchView('view-meditating');
-                renderNumbers();
-                startNumberAnimation();
-                document.getElementById('flip-hint').classList.remove('hidden');
-            }, 1200);
+            switchView('view-meditating');
+            renderNumbers();
+            startNumberAnimation();
+            document.getElementById('flip-hint').classList.remove('hidden');
         }
 
         function renderNumbers() {
@@ -607,8 +596,8 @@
             `;
 
             try {
-                // FIXED: Use empty string to let environment provide the key reliably
-                const apiKey = ""; 
+                // UPDATE API KEY HERE
+                const apiKey = "AIzaSyA5tG9zXVPpMoIGNatRf18E_DIQ6_imRG8"; 
                 const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
                 
                 const safetySettings = [
@@ -638,7 +627,6 @@
                 if (data && data.candidates && data.candidates[0].content) {
                     aiText = data.candidates[0].content.parts[0].text;
                 } else {
-                    // Refusal or blocked
                     aiText = "<p>天機不可洩露，請參考上方卦象意涵自行體悟。（可能因內容觸發安全過濾）</p>";
                 }
                 
@@ -647,11 +635,32 @@
                 aiLoading.classList.add('hidden');
                 aiContent.innerHTML = aiText;
                 aiContent.classList.remove('hidden');
+                
+                // Add blur effect and show lock
+                aiContent.classList.add('blur-md', 'select-none'); 
+                document.getElementById('lock-overlay').classList.remove('hidden');
 
             } catch (error) {
                 console.error("AI Fetch Error:", error);
                 aiLoading.innerHTML = `<p class="text-stone-400 text-center">雲端大師連線中斷 (${error.message || 'Network Error'})，請稍後再試。<br>請參考上方卦象數理自行體悟。</p>`;
                 showToast("連線異常，請檢查網路", "error");
+            }
+        }
+
+        // --- Unlock Logic ---
+        function unlockResult() {
+            const val = document.getElementById('unlock-serial').value.trim();
+            if (val === '1688') {
+                document.getElementById('ai-content').classList.remove('blur-md', 'select-none');
+                document.getElementById('lock-overlay').classList.add('hidden');
+                showToast("凱宇感謝您", "success");
+            } else {
+                const input = document.getElementById('unlock-serial');
+                input.classList.add('animate-shake', 'ring-2', 'ring-red-400');
+                showToast("序號錯誤", "error");
+                setTimeout(() => {
+                    input.classList.remove('animate-shake', 'ring-2', 'ring-red-400');
+                }, 500);
             }
         }
 
@@ -693,10 +702,12 @@
             document.getElementById('user-name').value = '';
             document.getElementById('user-age').value = '';
             document.getElementById('user-gender').value = '男';
-            document.getElementById('serial-number').value = ''; // Clear serial
+            document.getElementById('unlock-serial').value = ''; // Clear unlock
             
             document.getElementById('ai-content').innerHTML = '';
             document.getElementById('ai-content').classList.add('hidden');
+            document.getElementById('ai-content').classList.remove('blur-md', 'select-none'); // Reset blur
+            document.getElementById('lock-overlay').classList.add('hidden'); // Reset lock
             document.getElementById('ai-loading').classList.remove('hidden');
             document.getElementById('static-desc').innerText = '';
 
