@@ -11,6 +11,12 @@
     <!-- HTML2Canvas for Image Download -->
     <script src="https://html2canvas.hertzen.com/dist/html2canvas.min.js"></script>
     
+    <!-- Firebase SDKs (Compat version) -->
+    <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-analytics-compat.js"></script>
+    
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;700&display=swap');
         
@@ -110,6 +116,12 @@
         
         <!-- View 0: Cover (封面) -->
         <div id="view-cover" class="fade-in flex flex-col items-center justify-center flex-grow py-12 relative">
+            
+            <!-- 設定按鈕 (右上角) -->
+            <button onclick="showSettings()" class="absolute top-0 right-0 p-2 text-stone-300 hover:text-stone-600 transition-colors opacity-50 hover:opacity-100 z-10" title="API 設定">
+                <i data-lucide="settings" class="w-5 h-5"></i>
+            </button>
+
             <div class="book-cover w-64 h-80 rounded-r-xl rounded-l-sm flex flex-col items-center justify-center text-amber-50 mb-10 relative overflow-hidden transition-transform hover:scale-[1.02] duration-500 cursor-pointer" onclick="enterApp()">
                 <div class="absolute top-4 right-4 opacity-20">
                     <i data-lucide="cloud" class="w-24 h-24"></i>
@@ -267,9 +279,9 @@
                     </div>
                     
                     <div class="relative min-h-[300px]">
-                        <div id="ai-content" class="hidden space-y-5 text-stone-700 leading-loose text-justify transition-all duration-700"></div>
+                        <div id="ai-content" class="hidden space-y-5 text-stone-700 leading-loose text-justify transition-all duration-700 blur-md select-none"></div>
                         
-                        <!-- Lock Overlay -->
+                        <!-- Lock Overlay (Paywall) -->
                         <div id="lock-overlay" class="hidden absolute inset-0 z-20 flex flex-col items-center justify-center bg-white/40 backdrop-blur-md rounded-lg border border-stone-100/50">
                             <div class="bg-white p-6 rounded-xl shadow-2xl border border-stone-200 text-center max-w-sm mx-4 transform scale-100 transition-all">
                                 <div class="w-12 h-12 bg-stone-900 rounded-full flex items-center justify-center text-amber-500 mx-auto mb-4 shadow-lg">
@@ -302,6 +314,28 @@
                  <button onclick="resetApp('view-input')" class="px-8 py-3 bg-white border border-stone-300 hover:bg-stone-100 text-stone-700 rounded-lg transition-colors inline-flex items-center justify-center gap-2 shadow-sm">
                     <i data-lucide="refresh-cw" class="w-4 h-4"></i> 再問一事
                 </button>
+            </div>
+        </div>
+
+        <!-- Settings Modal (New) -->
+        <div id="settings-modal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center fade-in">
+            <div class="bg-white p-6 rounded-xl shadow-2xl w-80">
+                <div class="flex justify-between items-center mb-4">
+                    <h3 class="font-bold text-stone-800 text-lg">系統設定</h3>
+                    <button onclick="closeSettings()" class="text-stone-400 hover:text-stone-600">
+                        <i data-lucide="x" class="w-5 h-5"></i>
+                    </button>
+                </div>
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-xs font-bold text-stone-500 mb-1 uppercase tracking-wider">自訂 API Key</label>
+                        <input type="text" id="custom-api-key" placeholder="輸入 Google Gemini API Key" class="w-full p-2 border border-stone-300 rounded text-sm outline-none focus:ring-2 focus:ring-amber-500 text-stone-700">
+                        <p class="text-[10px] text-stone-400 mt-1">若留空則使用預設備援金鑰</p>
+                    </div>
+                    <button onclick="saveSettings()" class="w-full py-2 bg-stone-800 text-white rounded text-sm font-bold hover:bg-stone-700 transition">
+                        儲存設定
+                    </button>
+                </div>
             </div>
         </div>
 
@@ -370,6 +404,46 @@
             animationInterval: null
         };
 
+        // --- 3. Firebase Setup ---
+        const userFirebaseConfig = {
+            apiKey: "AIzaSyDSxmYDpme-iQgiNScEl10dKjYsK2ZX0vs",
+            authDomain: "livetest-9c9ba.firebaseapp.com",
+            projectId: "livetest-9c9ba",
+            storageBucket: "livetest-9c9ba.firebasestorage.app",
+            messagingSenderId: "362928232271",
+            appId: "1:362928232271:web:4923443483a575c89c173a",
+            measurementId: "G-D3JPLWXV0Z"
+        };
+
+        const configToUse = (typeof __firebase_config !== 'undefined' && __firebase_config) 
+                            ? JSON.parse(__firebase_config) 
+                            : userFirebaseConfig;
+
+        firebase.initializeApp(configToUse);
+        if (typeof firebase.analytics === 'function') {
+            firebase.analytics();
+        }
+
+        const auth = firebase.auth();
+        const db = firebase.firestore();
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+
+        async function initAuth() {
+            auth.onAuthStateChanged((user) => {
+                state.user = user;
+            });
+            try {
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await auth.signInWithCustomToken(__initial_auth_token);
+                } else {
+                    await auth.signInAnonymously();
+                }
+            } catch (error) {
+                console.error("Auth Error:", error);
+            }
+        }
+        initAuth();
+
         // --- 4. UI Functions ---
 
         lucide.createIcons();
@@ -405,6 +479,34 @@
 
         function enterApp() {
             switchView('view-input');
+        }
+
+        // --- Settings Logic (API Key) ---
+        document.addEventListener('DOMContentLoaded', () => {
+            const savedKey = localStorage.getItem('iching_api_key');
+            if(savedKey) {
+                document.getElementById('custom-api-key').value = savedKey;
+            }
+        });
+
+        function showSettings() {
+            document.getElementById('settings-modal').classList.remove('hidden');
+        }
+
+        function closeSettings() {
+            document.getElementById('settings-modal').classList.add('hidden');
+        }
+
+        function saveSettings() {
+            const key = document.getElementById('custom-api-key').value.trim();
+            if(key) {
+                localStorage.setItem('iching_api_key', key);
+                showToast("API Key 已更新", "success");
+            } else {
+                localStorage.removeItem('iching_api_key');
+                showToast("已恢復預設 API Key", "success");
+            }
+            closeSettings();
         }
 
         // Input Handling
@@ -577,7 +679,19 @@
         async function fetchAIInterpretation(upper, lower, changeLine, hexName) {
             const aiLoading = document.getElementById('ai-loading');
             const aiContent = document.getElementById('ai-content');
+            const lockOverlay = document.getElementById('lock-overlay');
             
+            // 基礎的卦象解釋，當 AI 失敗時使用，確保有內容可以解鎖
+            const basicExplanation = `
+                <p><strong>【卦象意涵】</strong>此卦為${hexName}。${upper.nature}與${lower.nature}相遇，象徵著自然界的互動與變化。</p>
+                <p><strong>【運勢解讀】</strong>根據古籍記載，${hexName}通常代表著目前的局勢需要謹慎應對。對於您的問題「${state.question}」，建議您多加觀察環境變化，不宜躁進。</p>
+                <div class="bg-stone-50 p-5 rounded border-l-4 border-amber-600 mt-4 text-stone-800">
+                    <p class="font-bold text-amber-800 mb-2 text-lg">大師指引：</p>
+                    <p>運勢起伏本是常態，保持正心誠意，自然能逢凶化吉。</p>
+                </div>
+                <p class="text-xs text-stone-400 mt-4">(註：此為基礎備援解析，因雲端連線不穩，AI 深度分析暫時無法取得)</p>
+            `;
+
             const promptText = `
                 你是一位精通易經、語氣溫柔且有智慧的命理大師。
                 求卜者資訊：姓名【${state.name}】，性別【${state.gender}】，年齡【${state.age || '未填寫'}】。
@@ -595,9 +709,14 @@
                 語氣請保持古風但不過於艱澀，字數約 500 字。
             `;
 
+            let finalContent = "";
+
             try {
-                // UPDATE API KEY HERE
-                const apiKey = "AIzaSyA5tG9zXVPpMoIGNatRf18E_DIQ6_imRG8"; 
+                // Priority: Local Storage > Provided New Key
+                const storedKey = localStorage.getItem('iching_api_key');
+                const defaultKey = "AIzaSyA5tG9zXVPpMoIGNatRf18E_DIQ6_imRG8"; // New Key Provided
+                const apiKey = storedKey || defaultKey;
+                
                 const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
                 
                 const safetySettings = [
@@ -623,27 +742,59 @@
                     throw new Error(data.error.message || "API_ERROR");
                 }
 
-                let aiText = "";
                 if (data && data.candidates && data.candidates[0].content) {
-                    aiText = data.candidates[0].content.parts[0].text;
+                    finalContent = data.candidates[0].content.parts[0].text;
+                    finalContent = finalContent.replace(/```html/g, '').replace(/```/g, '');
                 } else {
-                    aiText = "<p>天機不可洩露，請參考上方卦象意涵自行體悟。（可能因內容觸發安全過濾）</p>";
+                    // Fallback if blocked by safety settings
+                    finalContent = basicExplanation + "<p class='text-red-400 mt-2 text-xs'>系統提示：詳細分析因安全過濾被阻擋。</p>";
                 }
-                
-                aiText = aiText.replace(/```html/g, '').replace(/```/g, '');
-
-                aiLoading.classList.add('hidden');
-                aiContent.innerHTML = aiText;
-                aiContent.classList.remove('hidden');
-                
-                // Add blur effect and show lock
-                aiContent.classList.add('blur-md', 'select-none'); 
-                document.getElementById('lock-overlay').classList.remove('hidden');
 
             } catch (error) {
                 console.error("AI Fetch Error:", error);
-                aiLoading.innerHTML = `<p class="text-stone-400 text-center">雲端大師連線中斷 (${error.message || 'Network Error'})，請稍後再試。<br>請參考上方卦象數理自行體悟。</p>`;
-                showToast("連線異常，請檢查網路", "error");
+                // Fallback for network error
+                finalContent = basicExplanation;
+                showToast("AI 連線不穩，已切換至備援解析", "error");
+            } finally {
+                // 1. Force Save to Firestore (Ensure data exists)
+                saveToFirestore(hexName, finalContent);
+
+                // 2. Render UI
+                aiLoading.classList.add('hidden');
+                aiContent.innerHTML = finalContent;
+                aiContent.classList.remove('hidden');
+                
+                // 3. Apply Lock Effect
+                aiContent.classList.add('blur-md', 'select-none'); 
+                lockOverlay.classList.remove('hidden');
+            }
+        }
+
+        async function saveToFirestore(hexName, aiResult) {
+            if (!state.user) return;
+            try {
+                // Use public collection to allow admin viewing easily
+                const collectionRef = db.collection('artifacts').doc(appId).collection('public').doc('data').collection('readings');
+                
+                await collectionRef.add({
+                    userInfo: {
+                        name: state.name,
+                        gender: state.gender,
+                        age: state.age
+                    },
+                    question: state.question,
+                    numbers: state.numbers,
+                    hexagram: hexName,
+                    aiAnalysis: aiResult, 
+                    rating: null,
+                    feedback: null,
+                    timestamp: firebase.firestore.FieldValue.serverTimestamp(),
+                    clientTimestamp: new Date() // Fallback timestamp
+                });
+                console.log("Reading saved to Firestore");
+            } catch (e) {
+                console.error("Save Error:", e);
+                // Don't alert user, let them enjoy the reading
             }
         }
 
